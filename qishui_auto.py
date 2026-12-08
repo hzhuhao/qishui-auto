@@ -132,7 +132,15 @@ def save_click_debug(screen, x, y, target, text, score, seq, ts):
     cv2.putText(vis, label, (10, 32), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
     safe_target = re.sub(r"[^\w\u4e00-\u9fff]+", "_", target)
     path = os.path.join(DEBUG_DIR, f"{ts}_{seq:04d}_{safe_target}_{x}_{y}.png")
-    cv2.imwrite(path, vis)
+    # 注意：不能用 cv2.imwrite(path, vis)。
+    # OpenCV 的 C++ 层在 Windows 上按 ANSI 代码页（cp936）解释文件名，
+    # 而 Python 传过去的是 UTF-8 字节，中文会被存成乱码（如「领取成功」→「棰嗗彇鎴愬姛」）。
+    # 改为先编码成内存中的 PNG，再用 Python 的 open() 写入——它走宽字符 API，中文路径安全。
+    ok, buf = cv2.imencode(".png", vis)
+    if not ok:
+        return None
+    with open(path, "wb") as f:
+        f.write(buf.tobytes())
     return path
 
 
